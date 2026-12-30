@@ -1,0 +1,569 @@
+{
+  "entities": {
+    "CompanyAccount": {
+      "title": "CompanyAccount",
+      "description": "Llogari e autorizuar e kompanisë Delivery Express, e krijuar dhe menaxhuar vetëm nga administratori kryesor (hamidlusjani51@gmail.com).",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 150,
+          "pattern": "^[^@ ]+@[^@ ]+[.][^@ ]+$"
+        },
+        "username": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[a-z0-9._-]+$"
+        },
+        "authUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "menaxher", "shikues", "shofer"]
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "driverId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "driverName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "fullName", "role", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profili i përdoruesit të autorizuar të Delivery Express.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 150
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "Vehicle": {
+      "title": "Vehicle",
+      "description": "Veturë ose mjet transporti në flotën e Delivery Express.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "plate": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20,
+          "pattern": "^[A-Za-z0-9 -]+$"
+        },
+        "make": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "year": {
+          "type": "number"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["furgon_madh", "furgon_urban", "kamion_mallrash", "veture_ekspres"]
+        },
+        "fuelType": {
+          "type": "string",
+          "enum": ["nafte", "benzine", "elektrik", "hibrid"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["aktive", "ne_rruge", "ne_servis", "joaktive"]
+        },
+        "odometerKm": {
+          "type": "number"
+        },
+        "capacityKg": {
+          "type": "number"
+        },
+        "assignedDriverId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "assignedDriverName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "insuranceExpiry": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
+        "inspectionExpiry": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
+        "nextServiceKm": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "plate",
+        "make",
+        "model",
+        "year",
+        "category",
+        "fuelType",
+        "status",
+        "odometerKm",
+        "capacityKg",
+        "insuranceExpiry",
+        "inspectionExpiry",
+        "nextServiceKm",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Driver": {
+      "title": "Driver",
+      "description": "Shofer i regjistruar në flotën e Delivery Express.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 30,
+          "pattern": "^[0-9+ ()-]+$"
+        },
+        "licenseNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "licenseCategory": {
+          "type": "string",
+          "enum": ["B", "C1", "C", "CE", "D"]
+        },
+        "licenseExpiry": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ne_pune", "i_lire", "ne_rruge", "ne_pushim"]
+        },
+        "zone": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "fullName",
+        "phone",
+        "licenseCategory",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MaintenanceRecord": {
+      "title": "MaintenanceRecord",
+      "description": "Regjistër i servisit, riparimit ose rinovimit të dokumenteve për një veturë.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "vehicleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "vehiclePlate": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20,
+          "pattern": "^[A-Za-z0-9 -]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["servis_periodik", "riparim", "goma", "sigurim", "kontroll_teknik", "tjeter"]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 300
+        },
+        "serviceDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
+        "odometerKm": {
+          "type": "number"
+        },
+        "costEur": {
+          "type": "number"
+        },
+        "provider": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "status": {
+          "type": "string",
+          "enum": ["planifikuar", "ne_proces", "perfunduar"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "vehicleId",
+        "vehiclePlate",
+        "type",
+        "description",
+        "serviceDate",
+        "odometerKm",
+        "costEur",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FuelLog": {
+      "title": "FuelLog",
+      "description": "Regjistër i furnizimit me karburant për një veturë.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "vehicleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "vehiclePlate": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20,
+          "pattern": "^[A-Za-z0-9 -]+$"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
+        "liters": {
+          "type": "number"
+        },
+        "costEur": {
+          "type": "number"
+        },
+        "odometerKm": {
+          "type": "number"
+        },
+        "station": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "vehicleId",
+        "vehiclePlate",
+        "date",
+        "liters",
+        "costEur",
+        "odometerKm",
+        "createdAt"
+      ]
+    },
+    "DriverSchedule": {
+      "title": "DriverSchedule",
+      "description": "Orari, lirshmëria, pushimet dhe turnet e shoferëve të Delivery Express sipas datave.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "driverId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "driverName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "status": {
+          "type": "string",
+          "enum": ["i_lire", "ne_turn", "pushim", "pushim_mjekesor", "dite_e_lire"]
+        },
+        "startDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
+        "endDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
+        "shiftStart": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+          "maxLength": 5
+        },
+        "shiftEnd": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+          "maxLength": 5
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "driverId",
+        "driverName",
+        "status",
+        "startDate",
+        "endDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DriverNotification": {
+      "title": "DriverNotification",
+      "description": "Njoftime zyrtare nga Super Admin dhe Menaxherët për shoferët (për të gjithë ose për një shofer specifik).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "authorRole": {
+          "type": "string",
+          "enum": ["superadmin", "admin", "menaxher"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "message": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 1000
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["info", "important", "urgent"]
+        },
+        "targetDriverId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "targetDriverName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "authorName",
+        "authorRole",
+        "title",
+        "message",
+        "priority",
+        "pinned",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/companyAccounts/{emailId}": {
+      "schema": { "$ref": "#/entities/CompanyAccount" },
+      "description": "Regjistri i llogarive të autorizuara të kompanisë (menaxhohet vetëm nga hamidlusjani51@gmail.com)."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profili privat i përdoruesit të autorizuar."
+    },
+    "/vehicles/{vehicleId}": {
+      "schema": { "$ref": "#/entities/Vehicle" },
+      "description": "Koleksioni kryesor i veturave të flotës Delivery Express."
+    },
+    "/drivers/{driverId}": {
+      "schema": { "$ref": "#/entities/Driver" },
+      "description": "Shoferët e flotës me të dhëna kontakti dhe leje drejtimi."
+    },
+    "/maintenance/{recordId}": {
+      "schema": { "$ref": "#/entities/MaintenanceRecord" },
+      "description": "Regjistrat e servisit dhe mirëmbajtjes së veturave."
+    },
+    "/fuelLogs/{logId}": {
+      "schema": { "$ref": "#/entities/FuelLog" },
+      "description": "Regjistrat e furnizimit me karburant."
+    },
+    "/driverSchedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/DriverSchedule" },
+      "description": "Orari, lirshmëria, pushimet dhe turnet e shoferëve me data."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/DriverNotification" },
+      "description": "Njoftime dhe mesazhe zyrtare nga Super Admin dhe menaxherët për shoferët."
+    }
+  }
+}
