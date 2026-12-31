@@ -160,8 +160,8 @@ service cloud.firestore {
 
     function isValidVehicle(data) {
       return data.keys().hasAll([
-        'ownerId', 'plate', 'make', 'model', 'year', 'category',
-        'fuelType', 'status', 'odometerKm', 'capacityKg',
+        'ownerId', 'plate', 'make', 'year', 'category',
+        'status', 'odometerKm',
         'insuranceExpiry', 'inspectionExpiry', 'nextServiceKm',
         'createdAt', 'updatedAt'
       ])
@@ -174,14 +174,14 @@ service cloud.firestore {
         ])
         && isValidId(data.ownerId)
         && isValidPlate(data.plate)
-        && data.make is string && data.make.size() >= 1 && data.make.size() <= 60
-        && data.model is string && data.model.size() >= 1 && data.model.size() <= 60
+        && data.make is string && data.make.size() >= 1 && data.make.size() <= 120
+        && isOptionalString(data, 'model', 60)
         && data.year is number && data.year >= 1990 && data.year <= 2030
-        && data.category in ['furgon_madh', 'furgon_urban', 'kamion_mallrash', 'veture_ekspres']
-        && data.fuelType in ['nafte', 'benzine', 'elektrik', 'hibrid']
+        && data.category in ['veture', 'pikap', 'kombi', 'furgon_madh', 'furgon_urban', 'kamion_mallrash', 'veture_ekspres']
+        && (!('fuelType' in data) || data.fuelType in ['nafte', 'benzine', 'elektrik', 'hibrid'])
         && data.status in ['aktive', 'ne_rruge', 'ne_servis', 'joaktive']
         && data.odometerKm is number && data.odometerKm >= 0 && data.odometerKm <= 5000000
-        && data.capacityKg is number && data.capacityKg >= 0 && data.capacityKg <= 50000
+        && (!('capacityKg' in data) || (data.capacityKg is number && data.capacityKg >= 0 && data.capacityKg <= 50000))
         && isOptionalId(data, 'assignedDriverId')
         && isOptionalString(data, 'assignedDriverName', 100)
         && isValidDateStr(data.insuranceExpiry)
@@ -238,26 +238,6 @@ service cloud.firestore {
         && data.status in ['planifikuar', 'ne_proces', 'perfunduar']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
-    }
-
-    function isValidFuelLog(data) {
-      return data.keys().hasAll([
-        'ownerId', 'vehicleId', 'vehiclePlate', 'date',
-        'liters', 'costEur', 'odometerKm', 'createdAt'
-      ])
-        && data.keys().hasOnly([
-          'ownerId', 'vehicleId', 'vehiclePlate', 'date',
-          'liters', 'costEur', 'odometerKm', 'station', 'createdAt'
-        ])
-        && isValidId(data.ownerId)
-        && isValidId(data.vehicleId)
-        && isValidPlate(data.vehiclePlate)
-        && isValidDateStr(data.date)
-        && data.liters is number && data.liters > 0 && data.liters <= 2000
-        && data.costEur is number && data.costEur > 0 && data.costEur <= 5000000
-        && data.odometerKm is number && data.odometerKm >= 0 && data.odometerKm <= 5000000
-        && isOptionalString(data, 'station', 100)
-        && data.createdAt is timestamp;
     }
 
     function isValidDriverSchedule(data) {
@@ -424,22 +404,10 @@ service cloud.firestore {
     }
 
     match /fuelLogs/{logId} {
-      allow get: if isValidId(logId) && isCompanyMember();
-      allow list: if isCompanyMember();
-      allow create: if isFleetEditor() && isValidId(logId)
-        && isValidFuelLog(incoming())
-        && incoming().ownerId == request.auth.uid
-        && incoming().createdAt == request.time
-        && vehicleExistsAfter(incoming().vehicleId);
-      allow update: if isFleetEditor() && isValidId(logId)
-        && isValidFuelLog(incoming())
-        && incoming().ownerId == existing().ownerId
-        && incoming().vehicleId == existing().vehicleId
-        && incoming().createdAt == existing().createdAt
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'vehiclePlate', 'date', 'liters', 'costEur', 'odometerKm', 'station'
-        ]);
-      allow delete: if isValidId(logId) && isFleetEditor();
+      allow get: if isValidId(logId) && isSuperAdmin();
+      allow list: if isSuperAdmin();
+      allow create, update: if false;
+      allow delete: if isValidId(logId) && isSuperAdmin();
     }
 
     match /driverSchedules/{scheduleId} {

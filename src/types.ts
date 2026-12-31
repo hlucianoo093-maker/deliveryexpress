@@ -1,10 +1,6 @@
 import { Timestamp } from 'firebase/firestore';
 
-export type VehicleCategory =
-  | 'furgon_madh'
-  | 'furgon_urban'
-  | 'kamion_mallrash'
-  | 'veture_ekspres';
+export type VehicleCategory = 'veture' | 'pikap' | 'kombi';
 
 export type FuelType = 'nafte' | 'benzine' | 'elektrik' | 'hibrid';
 
@@ -53,7 +49,6 @@ export type NavSection =
   | 'overview'
   | 'vehicles'
   | 'maintenance'
-  | 'fuel'
   | 'drivers'
   | 'notifications'
   | 'accounts';
@@ -63,13 +58,13 @@ export interface Vehicle {
   ownerId: string;
   plate: string;
   make: string;
-  model: string;
+  model?: string;
   year: number;
   category: VehicleCategory;
-  fuelType: FuelType;
+  fuelType?: FuelType;
   status: VehicleStatus;
   odometerKm: number;
-  capacityKg: number;
+  capacityKg?: number;
   assignedDriverId?: string;
   assignedDriverName?: string;
   insuranceExpiry: string;
@@ -108,19 +103,6 @@ export interface MaintenanceRecord {
   status: MaintenanceStatus;
   createdAt?: Timestamp | null;
   updatedAt?: Timestamp | null;
-}
-
-export interface FuelLog {
-  id: string;
-  ownerId: string;
-  vehicleId: string;
-  vehiclePlate: string;
-  date: string;
-  liters: number;
-  costEur: number;
-  odometerKm: number;
-  station?: string;
-  createdAt?: Timestamp | null;
 }
 
 export interface DriverSchedule {

@@ -1,16 +1,21 @@
 import { useState } from 'react';
 import { Truck } from 'lucide-react';
-import { CATEGORY_IMAGES, VEHICLE_CATEGORY_LABELS } from '../constants';
+import {
+  CATEGORY_IMAGES,
+  VEHICLE_CATEGORY_LABELS,
+  normalizeVehicleCategory,
+} from '../constants';
 import type { VehicleCategory } from '../types';
 
 interface VehicleImageProps {
-  category: VehicleCategory;
+  category: VehicleCategory | string;
   alt: string;
   className?: string;
 }
 
 export function VehicleImage({ category, alt, className = '' }: VehicleImageProps) {
   const [failed, setFailed] = useState(false);
+  const normalized = normalizeVehicleCategory(category);
 
   if (failed) {
     return (
@@ -19,7 +24,7 @@ export function VehicleImage({ category, alt, className = '' }: VehicleImageProp
       >
         <Truck className="w-6 h-6" />
         <span className="text-xs font-medium text-slate-500">
-          {VEHICLE_CATEGORY_LABELS[category]}
+          {VEHICLE_CATEGORY_LABELS[normalized]}
         </span>
       </div>
     );
@@ -27,7 +32,7 @@ export function VehicleImage({ category, alt, className = '' }: VehicleImageProp
 
   return (
     <img
-      src={CATEGORY_IMAGES[category]}
+      src={CATEGORY_IMAGES[normalized]}
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}

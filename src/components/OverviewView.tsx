@@ -8,9 +8,20 @@ import {
   ResponsiveContainer,
   CartesianGrid,
 } from 'recharts';
-import { AlertCircle, ArrowRight, Plus, Database } from 'lucide-react';
-import type { Driver, FleetAlert, FuelLog, MaintenanceRecord, NavSection, Vehicle } from '../types';
+import { AlertCircle, ArrowRight, CalendarOff, Plus, Database } from 'lucide-react';
+import type {
+  Driver,
+  DriverSchedule,
+  DriverScheduleStatus,
+  FleetAlert,
+  MaintenanceRecord,
+  NavSection,
+  Vehicle,
+} from '../types';
 import {
+  DRIVER_SCHEDULE_LABELS,
+  DRIVER_SCHEDULE_STYLES,
+  MONTHS_SQ,
   VEHICLE_CATEGORY_LABELS,
   VEHICLE_STATUS_LABELS,
   VEHICLE_STATUS_TEXT_COLOR,
@@ -18,14 +29,37 @@ import {
   formatCurrency,
   formatDateSq,
   formatNumber,
+  normalizeVehicleCategory,
+  todayIso,
 } from '../constants';
+
+function isDayOffStatus(
+  status: DriverScheduleStatus,
+): status is 'dite_e_lire' | 'pushim' | 'pushim_mjekesor' {
+  return status === 'dite_e_lire' || status === 'pushim' || status === 'pushim_mjekesor';
+}
+
+function daysBetweenInclusive(startIso: string, endIso: string): number {
+  const s = new Date(`${startIso}T00:00:00`).getTime();
+  const e = new Date(`${endIso}T00:00:00`).getTime();
+  if (Number.isNaN(s) || Number.isNaN(e) || e < s) return 1;
+  return Math.round((e - s) / (1000 * 60 * 60 * 24)) + 1;
+}
+
+function overlapDays(startA: string, endA: string, startB: string, endB: string): number {
+  const start = startA > startB ? startA : startB;
+  const end = endA < endB ? endA : endB;
+  if (end < start) return 0;
+  return daysBetweenInclusive(start, end);
+}
 
 interface OverviewViewProps {
   vehicles: Vehicle[];
   drivers: Driver[];
+  driverSchedules: DriverSchedule[];
   maintenance: MaintenanceRecord[];
-  fuelLogs: FuelLog[];
   onNavigate: (section: NavSection) => void;
+  onOpenDaysOff?: () => void;
   onAddVehicle: () => void;
   onSelectVehicle: (vehicle: Vehicle) => void;
 }
@@ -33,9 +67,10 @@ interface OverviewViewProps {
 export function OverviewView({
   vehicles,
   drivers,
+  driverSchedules,
   maintenance,
-  fuelLogs,
   onNavigate,
+  onOpenDaysOff,
   onAddVehicle,
   onSelectVehicle,
 }: OverviewViewProps) {
@@ -45,12 +80,10 @@ export function OverviewView({
     const inRoute = vehicles.filter((v) => v.status === 'ne_rruge').length;
     const inService = vehicles.filter((v) => v.status === 'ne_servis').length;
     const maintenanceCost = maintenance.reduce((sum, m) => sum + (Number(m.costEur) || 0), 0);
-    const fuelCost = fuelLogs.reduce((sum, f) => sum + (Number(f.costEur) || 0), 0);
-    const totalCost = maintenanceCost + fuelCost;
     const totalKm = vehicles.reduce((sum, v) => sum + (Number(v.odometerKm) || 0), 0);
 
-    return { total, active, inRoute, inService, maintenanceCost, fuelCost, totalCost, totalKm };
-  }, [vehicles, maintenance, fuelLogs]);
+    return { total, active, inRoute, inService, maintenanceCost, totalKm };
+  }, [vehicles, maintenance]);
 
   const alerts = useMemo<FleetAlert[]>(() => {
     const list: FleetAlert[] = [];
@@ -113,7 +146,7 @@ export function OverviewView({
   }, [vehicles]);
 
   const expenseSeries = useMemo(() => {
-    const map = new Map<string, { month: string; karburant: number; mirembajtje: number }>();
+    const map = new Map<string, { month: string; mirembajtje: number }>();
 
     const getMonthKey = (iso: string) => {
       if (!iso || iso.length < 7) return 'Tjeter';
@@ -127,16 +160,9 @@ export function OverviewView({
       return `${months[Math.max(0, Number(m) - 1)]} ${y.slice(2)}`;
     };
 
-    for (const f of fuelLogs) {
-      const k = getMonthKey(f.date);
-      const curr = map.get(k) || { month: labelMonth(k), karburant: 0, mirembajtje: 0 };
-      curr.karburant += Number(f.costEur) || 0;
-      map.set(k, curr);
-    }
-
     for (const m of maintenance) {
       const k = getMonthKey(m.serviceDate);
-      const curr = map.get(k) || { month: labelMonth(k), karburant: 0, mirembajtje: 0 };
+      const curr = map.get(k) || { month: labelMonth(k), mirembajtje: 0 };
       curr.mirembajtje += Number(m.costEur) || 0;
       map.set(k, curr);
     }
@@ -146,15 +172,15 @@ export function OverviewView({
       .slice(-6)
       .map(([, v]) => ({
         month: v.month,
-        karburant: Math.round(v.karburant * 100) / 100,
         mirembajtje: Math.round(v.mirembajtje * 100) / 100,
       }));
-  }, [fuelLogs, maintenance]);
+  }, [maintenance]);
 
   const categoryBreakdown = useMemo(() => {
     const counts = new Map<string, number>();
     for (const v of vehicles) {
-      counts.set(v.category, (counts.get(v.category) || 0) + 1);
+      const cat = normalizeVehicleCategory(v.category);
+      counts.set(cat, (counts.get(cat) || 0) + 1);
     }
     return Object.entries(VEHICLE_CATEGORY_LABELS).map(([key, label]) => ({
       key,
@@ -164,25 +190,204 @@ export function OverviewView({
     }));
   }, [vehicles]);
 
+  const daysOffSummary = useMemo(() => {
+    const today = todayIso();
+    const now = new Date();
+    const year = now.getFullYear();
+    const monthIdx = now.getMonth();
+    const mm = String(monthIdx + 1).padStart(2, '0');
+    const lastDay = new Date(year, monthIdx + 1, 0).getDate();
+    const monthStart = `${year}-${mm}-01`;
+    const monthEnd = `${year}-${mm}-${String(lastDay).padStart(2, '0')}`;
+
+    let freeDays = 0;
+    let vacationDays = 0;
+    let sickDays = 0;
+    const offTodayDriverIds = new Set<string>();
+    const upcoming: DriverSchedule[] = [];
+
+    for (const s of driverSchedules) {
+      if (!isDayOffStatus(s.status)) continue;
+
+      const ov = overlapDays(s.startDate, s.endDate, monthStart, monthEnd);
+      if (ov > 0) {
+        if (s.status === 'dite_e_lire') freeDays += ov;
+        else if (s.status === 'pushim') vacationDays += ov;
+        else if (s.status === 'pushim_mjekesor') sickDays += ov;
+      }
+
+      if (s.startDate <= today && today <= s.endDate) {
+        offTodayDriverIds.add(s.driverId);
+      }
+
+      if (s.endDate >= today) {
+        upcoming.push(s);
+      }
+    }
+
+    upcoming.sort((a, b) => a.startDate.localeCompare(b.startDate));
+
+    return {
+      today,
+      monthLabel: `${MONTHS_SQ[monthIdx]} ${year}`,
+      offTodayCount: offTodayDriverIds.size,
+      freeDays,
+      vacationDays,
+      sickDays,
+      totalMonthDays: freeDays + vacationDays + sickDays,
+      upcoming,
+    };
+  }, [driverSchedules]);
+
+  const handleOpenDaysOff = () => {
+    if (onOpenDaysOff) onOpenDaysOff();
+    else onNavigate('drivers');
+  };
+
+  const daysOffCard = (
+    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-lg bg-[#1F3159]/10 text-[#1F3159] flex items-center justify-center shrink-0">
+            <CalendarOff className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="font-display text-base font-semibold text-slate-900 truncate">
+              Ditët e lira të shoferëve
+            </h2>
+            <p className="text-xs text-slate-500">{daysOffSummary.monthLabel}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={handleOpenDaysOff}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-orange-600 hover:text-orange-700 cursor-pointer whitespace-nowrap shrink-0"
+        >
+          Menaxho ditët e lira
+          <ArrowRight className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      {/* Compact monthly summary strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 bg-slate-50/60 border-b border-slate-100 divide-y lg:divide-y-0 divide-x divide-slate-200/70">
+        <div className="px-5 py-3.5">
+          <p className="text-[11px] font-medium text-slate-500">Sot në pushim / lirë</p>
+          <p className="font-display text-xl font-bold text-[#1F3159] tabular-nums mt-0.5">
+            {daysOffSummary.offTodayCount}
+            <span className="text-xs font-sans font-normal text-slate-400 ml-1.5">
+              / {drivers.length} shoferë
+            </span>
+          </p>
+        </div>
+        <div className="px-5 py-3.5">
+          <p className="text-[11px] font-medium text-slate-500">Ditë të lira (muaj)</p>
+          <p className="font-display text-xl font-bold text-slate-900 tabular-nums mt-0.5">
+            {daysOffSummary.freeDays}
+            <span className="text-xs font-sans font-normal text-slate-400 ml-1">ditë</span>
+          </p>
+        </div>
+        <div className="px-5 py-3.5">
+          <p className="text-[11px] font-medium text-slate-500">Pushim vjetor (muaj)</p>
+          <p className="font-display text-xl font-bold text-amber-700 tabular-nums mt-0.5">
+            {daysOffSummary.vacationDays}
+            <span className="text-xs font-sans font-normal text-slate-400 ml-1">ditë</span>
+          </p>
+        </div>
+        <div className="px-5 py-3.5">
+          <p className="text-[11px] font-medium text-slate-500">Pushim mjekësor (muaj)</p>
+          <p className="font-display text-xl font-bold text-red-700 tabular-nums mt-0.5">
+            {daysOffSummary.sickDays}
+            <span className="text-xs font-sans font-normal text-slate-400 ml-1">ditë</span>
+          </p>
+        </div>
+      </div>
+
+      {/* Active & upcoming list */}
+      {daysOffSummary.upcoming.length === 0 ? (
+        <p className="text-sm text-slate-500 px-6 py-7 text-center">
+          Nuk ka shoferë me ditë të lira ose pushime aktive apo të planifikuara.
+        </p>
+      ) : (
+        <div className="divide-y divide-slate-100">
+          {daysOffSummary.upcoming.slice(0, 6).map((item) => {
+            const st = DRIVER_SCHEDULE_STYLES[item.status];
+            const isToday =
+              item.startDate <= daysOffSummary.today && daysOffSummary.today <= item.endDate;
+            const daysAway = daysUntil(item.startDate);
+            const totalDays = daysBetweenInclusive(item.startDate, item.endDate);
+            const sameDay = item.startDate === item.endDate;
+
+            return (
+              <div
+                key={item.id}
+                className="px-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50/70 transition-colors"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${st.dot}`} />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm font-medium text-slate-900 truncate">
+                        {item.driverName}
+                      </span>
+                      <span
+                        className={`inline-flex px-2 py-0.5 rounded-md border text-[11px] font-medium ${st.bg} ${st.text} ${st.border}`}
+                      >
+                        {DRIVER_SCHEDULE_LABELS[item.status]}
+                      </span>
+                    </div>
+                    {item.notes && (
+                      <p className="text-xs text-slate-500 truncate mt-0.5">{item.notes}</p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 text-xs pl-5 sm:pl-0 shrink-0">
+                  <span
+                    className={`font-medium ${
+                      isToday ? 'text-orange-600 font-semibold' : 'text-slate-500'
+                    }`}
+                  >
+                    {isToday ? 'Sot' : daysAway === 1 ? 'Nesër' : `Për ${daysAway} ditë`}
+                  </span>
+                  <span className="font-mono text-slate-700 tabular-nums">
+                    {sameDay
+                      ? formatDateSq(item.startDate)
+                      : `${formatDateSq(item.startDate)} – ${formatDateSq(item.endDate)}`}
+                  </span>
+                  <span className="font-mono text-slate-400 tabular-nums w-12 text-right">
+                    {totalDays} ditë
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+
   if (vehicles.length === 0) {
     return (
-      <div className="bg-white border border-slate-200 rounded-xl p-10 sm:p-14 text-center max-w-2xl mx-auto my-8">
-        <div className="w-12 h-12 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center mx-auto mb-5">
-          <Database className="w-6 h-6" />
+      <div className="space-y-6">
+        <div className="bg-white border border-slate-200 rounded-xl p-10 sm:p-14 text-center max-w-2xl mx-auto my-8">
+          <div className="w-12 h-12 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center mx-auto mb-5">
+            <Database className="w-6 h-6" />
+          </div>
+          <h2 className="font-display text-xl font-semibold text-slate-900 mb-6">
+            Flota e Delivery Express është ende bosh
+          </h2>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={onAddVehicle}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-orange-500 rounded-lg hover:bg-orange-600 transition-colors cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Shto veturën e parë
+            </button>
+          </div>
         </div>
-        <h2 className="font-display text-xl font-semibold text-slate-900 mb-6">
-          Flota e Delivery Express është ende bosh
-        </h2>
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-          <button
-            type="button"
-            onClick={onAddVehicle}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-orange-500 rounded-lg hover:bg-orange-600 transition-colors cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            Shto veturën e parë
-          </button>
-        </div>
+        {(drivers.length > 0 || daysOffSummary.upcoming.length > 0) && daysOffCard}
       </div>
     );
   }
@@ -219,12 +424,12 @@ export function OverviewView({
           </p>
         </div>
         <div className="p-5">
-          <p className="text-xs font-medium text-slate-500 mb-2">Shpenzime totale</p>
+          <p className="text-xs font-medium text-slate-500 mb-2">Shpenzime mirëmbajtje</p>
           <p className="font-display text-3xl font-bold text-slate-900 tabular-nums">
-            {formatCurrency(stats.totalCost)}
+            {formatCurrency(stats.maintenanceCost)}
           </p>
           <p className="text-xs text-slate-500 mt-1.5 tabular-nums">
-            Karb. {formatCurrency(stats.fuelCost)} · Serv. {formatCurrency(stats.maintenanceCost)}
+            {maintenance.length} regjistra servisi
           </p>
         </div>
       </div>
@@ -235,17 +440,13 @@ export function OverviewView({
           <div className="flex items-center justify-between gap-4 mb-6">
             <div>
               <h2 className="font-display text-base font-semibold text-slate-900">
-                Shpenzimet mujore
+                Mirëmbajtja mujore
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Krahasim mes karburantit dhe mirëmbajtjes (den)
+                Shpenzimet e serviseve dhe riparimeve (den)
               </p>
             </div>
             <div className="flex items-center gap-4 text-xs text-slate-600 shrink-0">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-orange-500" />
-                Karburant
-              </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-sm bg-[#1F3159]" />
                 Mirëmbajtje
@@ -284,7 +485,6 @@ export function OverviewView({
                       fontSize: '12px',
                     }}
                   />
-                  <Bar dataKey="karburant" name="Karburant" fill="#F97316" radius={[4, 4, 0, 0]} maxBarSize={36} />
                   <Bar dataKey="mirembajtje" name="Mirëmbajtje" fill="#1F3159" radius={[4, 4, 0, 0]} maxBarSize={36} />
                 </BarChart>
               </ResponsiveContainer>
@@ -331,6 +531,9 @@ export function OverviewView({
           </button>
         </div>
       </div>
+
+      {/* Drivers Days Off Overview */}
+      {daysOffCard}
 
       {/* Bottom row: Alerts + Recent vehicles */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

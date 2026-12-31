@@ -26,6 +26,7 @@ import {
   VEHICLE_CATEGORY_LABELS,
   VEHICLE_STATUS_LABELS,
   addDaysIso,
+  normalizeVehicleCategory,
   todayIso,
 } from '../constants';
 
@@ -77,7 +78,6 @@ export interface VehicleFormData {
   fuelType: FuelType;
   status: VehicleStatus;
   odometerKm: number;
-  capacityKg: number;
   assignedDriverId: string;
   assignedDriverName: string;
   insuranceExpiry: string;
@@ -98,14 +98,16 @@ export function VehicleModal({
   onClose: () => void;
 }) {
   const [plate, setPlate] = useState(initial?.plate || '');
-  const [make, setMake] = useState(initial?.make || '');
-  const [model, setModel] = useState(initial?.model || '');
+  const [makeModel, setMakeModel] = useState(
+    initial ? [initial.make, initial.model].filter(Boolean).join(' ') : ''
+  );
   const [year, setYear] = useState(String(initial?.year || new Date().getFullYear()));
-  const [category, setCategory] = useState<VehicleCategory>(initial?.category || 'furgon_madh');
+  const [category, setCategory] = useState<VehicleCategory>(
+    initial ? normalizeVehicleCategory(initial.category) : 'kombi',
+  );
   const [fuelType, setFuelType] = useState<FuelType>(initial?.fuelType || 'nafte');
   const [status, setStatus] = useState<VehicleStatus>(initial?.status || 'aktive');
   const [odometerKm, setOdometerKm] = useState(String(initial?.odometerKm ?? 0));
-  const [capacityKg, setCapacityKg] = useState(String(initial?.capacityKg ?? 1200));
   const [driverId, setDriverId] = useState(initial?.assignedDriverId || '');
   const [insuranceExpiry, setInsuranceExpiry] = useState(initial?.insuranceExpiry || addDaysIso(180));
   const [inspectionExpiry, setInspectionExpiry] = useState(initial?.inspectionExpiry || addDaysIso(180));
@@ -119,21 +121,25 @@ export function VehicleModal({
     setError(null);
 
     const p = plate.trim().toUpperCase();
-    const mk = make.trim();
-    const md = model.trim();
+    const mm = makeModel.trim().replace(/\s+/g, ' ');
+    const spaceIdx = mm.indexOf(' ');
+    const mk = spaceIdx === -1 ? mm : mm.slice(0, spaceIdx);
+    const md = spaceIdx === -1 ? '' : mm.slice(spaceIdx + 1).trim();
     const yr = Number(year);
     const odo = Number(odometerKm);
-    const cap = Number(capacityKg);
     const srv = Number(nextServiceKm);
 
     if (p.length < 2 || p.length > 20 || !REGEX.plate.test(p)) {
       return setError('Targa duhet të ketë 2–20 karaktere (shkronja, numra, hapësira ose -).');
     }
-    if (!mk || mk.length > 60) return setError('Marka është e detyrueshme (maks. 60 karaktere).');
-    if (!md || md.length > 60) return setError('Modeli është i detyrueshëm (maks. 60 karaktere).');
+    if (!mm || mm.length > 120) {
+      return setError('Marka dhe modeli janë të detyrueshme (maks. 120 karaktere).');
+    }
+    if (md.length > 60) {
+      return setError('Pjesa e modelit është shumë e gjatë (maks. 60 karaktere).');
+    }
     if (Number.isNaN(yr) || yr < 1990 || yr > 2030) return setError('Viti duhet të jetë mes 1990 dhe 2030.');
     if (Number.isNaN(odo) || odo < 0 || odo > 5000000) return setError('Odometri duhet të jetë 0–5,000,000 km.');
-    if (Number.isNaN(cap) || cap < 0 || cap > 50000) return setError('Kapaciteti duhet të jetë 0–50,000 kg.');
     if (!REGEX.date.test(insuranceExpiry) || !REGEX.date.test(inspectionExpiry)) {
       return setError('Datat e dokumenteve nuk janë valide.');
     }
@@ -154,7 +160,6 @@ export function VehicleModal({
         fuelType,
         status,
         odometerKm: odo,
-        capacityKg: cap,
         assignedDriverId: selectedDriver ? selectedDriver.id : '',
         assignedDriverName: selectedDriver ? selectedDriver.fullName : '',
         insuranceExpiry,
@@ -207,26 +212,14 @@ export function VehicleModal({
               className={`${inputCls} font-mono tabular-nums`}
             />
           </div>
-          <div>
-            <label className={labelCls}>Marka *</label>
+          <div className="sm:col-span-2">
+            <label className={labelCls}>Marka dhe modeli *</label>
             <input
               type="text"
-              value={make}
-              onChange={(e) => setMake(e.target.value)}
-              placeholder="Mercedes-Benz"
-              maxLength={60}
-              required
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>Modeli *</label>
-            <input
-              type="text"
-              value={model}
-              onChange={(e) => setModel(e.target.value)}
-              placeholder="Sprinter 314 CDI"
-              maxLength={60}
+              value={makeModel}
+              onChange={(e) => setMakeModel(e.target.value)}
+              placeholder="Mercedes-Benz Sprinter 314 CDI"
+              maxLength={120}
               required
               className={inputCls}
             />
@@ -288,7 +281,7 @@ export function VehicleModal({
               ))}
             </select>
           </div>
-          <div>
+          <div className="sm:col-span-2">
             <label className={labelCls}>Odometër (km) *</label>
             <input
               type="number"
@@ -296,18 +289,6 @@ export function VehicleModal({
               onChange={(e) => setOdometerKm(e.target.value)}
               min={0}
               max={5000000}
-              required
-              className={`${inputCls} font-mono tabular-nums`}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>Kapacitet (kg) *</label>
-            <input
-              type="number"
-              value={capacityKg}
-              onChange={(e) => setCapacityKg(e.target.value)}
-              min={0}
-              max={50000}
               required
               className={`${inputCls} font-mono tabular-nums`}
             />
@@ -774,199 +755,6 @@ export function MaintenanceModal({
             className="px-5 py-2 text-sm font-medium text-white bg-orange-500 rounded-lg hover:bg-orange-600 disabled:opacity-60 cursor-pointer"
           >
             {saving ? 'Duke ruajtur...' : 'Ruaj regjistrin'}
-          </button>
-        </div>
-      </form>
-    </ModalFrame>
-  );
-}
-
-// --- Fuel Modal ---
-export interface FuelFormData {
-  vehicleId: string;
-  vehiclePlate: string;
-  date: string;
-  liters: number;
-  costEur: number;
-  odometerKm: number;
-  station: string;
-  updateOdometer: boolean;
-}
-
-export function FuelModal({
-  vehicles,
-  defaultVehicleId,
-  onSave,
-  onClose,
-}: {
-  vehicles: Vehicle[];
-  defaultVehicleId?: string;
-  onSave: (data: FuelFormData) => Promise<void>;
-  onClose: () => void;
-}) {
-  const startId = defaultVehicleId || vehicles[0]?.id || '';
-  const startV = vehicles.find((v) => v.id === startId);
-
-  const [vehicleId, setVehicleId] = useState(startId);
-  const [date, setDate] = useState(todayIso());
-  const [liters, setLiters] = useState('');
-  const [costEur, setCostEur] = useState('');
-  const [odometerKm, setOdometerKm] = useState(String(startV?.odometerKm ?? 0));
-  const [station, setStation] = useState('');
-  const [updateOdometer, setUpdateOdometer] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-
-  const handleVehicleChange = (id: string) => {
-    setVehicleId(id);
-    const v = vehicles.find((x) => x.id === id);
-    if (v) setOdometerKm(String(v.odometerKm));
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    const v = vehicles.find((x) => x.id === vehicleId);
-    if (!v) return setError('Zgjidhni një veturë.');
-    const lt = Number(liters);
-    const cost = Number(costEur);
-    const odo = Number(odometerKm);
-
-    if (!REGEX.date.test(date)) return setError('Data nuk është valide.');
-    if (Number.isNaN(lt) || lt <= 0 || lt > 2000) return setError('Litrat duhet të jenë mes 0.1 dhe 2000.');
-    if (Number.isNaN(cost) || cost <= 0 || cost > 5000000) return setError('Kosto duhet të jetë mes 1 dhe 5,000,000 den.');
-    if (Number.isNaN(odo) || odo < 0 || odo > 5000000) return setError('Odometri nuk është valid.');
-
-    setSaving(true);
-    try {
-      await onSave({
-        vehicleId: v.id,
-        vehiclePlate: v.plate,
-        date,
-        liters: lt,
-        costEur: cost,
-        odometerKm: odo,
-        station: station.trim().slice(0, 100),
-        updateOdometer: updateOdometer && odo > v.odometerKm,
-      });
-      onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Ruajtja dështoi.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <ModalFrame title="Regjistro furnizim me karburant" onClose={onClose}>
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {error && (
-          <p className="p-3 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg">
-            {error}
-          </p>
-        )}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="sm:col-span-2">
-            <label className={labelCls}>Vetura *</label>
-            <select
-              value={vehicleId}
-              onChange={(e) => handleVehicleChange(e.target.value)}
-              className={inputCls}
-            >
-              {vehicles.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.plate} — {v.make} {v.model}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className={labelCls}>Data *</label>
-            <input
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              required
-              className={`${inputCls} font-mono`}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>Odometër (km) *</label>
-            <input
-              type="number"
-              min={0}
-              max={5000000}
-              value={odometerKm}
-              onChange={(e) => setOdometerKm(e.target.value)}
-              required
-              className={`${inputCls} font-mono tabular-nums`}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>Litra *</label>
-            <input
-              type="number"
-              step="0.01"
-              min={0.1}
-              max={2000}
-              value={liters}
-              onChange={(e) => setLiters(e.target.value)}
-              placeholder="62.5"
-              required
-              className={`${inputCls} font-mono tabular-nums`}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>Kosto totale (den) *</label>
-            <input
-              type="number"
-              step="1"
-              min={1}
-              max={5000000}
-              value={costEur}
-              onChange={(e) => setCostEur(e.target.value)}
-              placeholder="5900"
-              required
-              className={`${inputCls} font-mono tabular-nums`}
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <label className={labelCls}>Pika e karburantit</label>
-            <input
-              type="text"
-              value={station}
-              onChange={(e) => setStation(e.target.value)}
-              maxLength={100}
-              placeholder="HIB Petrol, Kastrati, Shell..."
-              className={inputCls}
-            />
-          </div>
-        </div>
-
-        <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer pt-1">
-          <input
-            type="checkbox"
-            checked={updateOdometer}
-            onChange={(e) => setUpdateOdometer(e.target.checked)}
-            className="rounded border-slate-300 text-orange-600 focus:ring-orange-500"
-          />
-          Përditëso automatikisht odometrin e veturës nëse vlera është më e madhe
-        </label>
-
-        <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"
-          >
-            Anulo
-          </button>
-          <button
-            type="submit"
-            disabled={saving}
-            className="px-5 py-2 text-sm font-medium text-white bg-orange-500 rounded-lg hover:bg-orange-600 disabled:opacity-60 cursor-pointer"
-          >
-            {saving ? 'Duke ruajtur...' : 'Ruaj furnizimin'}
           </button>
         </div>
       </form>

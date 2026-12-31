@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   CalendarDays,
@@ -48,6 +48,7 @@ interface DriversViewProps {
   }) => void;
   onEditSchedule: (schedule: DriverSchedule) => void;
   onDeleteSchedule: (schedule: DriverSchedule) => void;
+  requestedTab?: { tab: DriversTab; nonce: number } | null;
 }
 
 type DriversTab = 'list' | 'schedule' | 'days_off';
@@ -132,9 +133,16 @@ export function DriversView({
   onAddSchedule,
   onEditSchedule,
   onDeleteSchedule,
+  requestedTab,
 }: DriversViewProps) {
   const today = useMemo(() => todayIso(), []);
   const [tab, setTab] = useState<DriversTab>('schedule');
+
+  useEffect(() => {
+    if (requestedTab) {
+      setTab(requestedTab.tab);
+    }
+  }, [requestedTab]);
   const [viewMode, setViewMode] = useState<ScheduleViewMode>('week');
   const [selectedDate, setSelectedDate] = useState(today);
   const [statusFilter, setStatusFilter] = useState<'all' | DriverScheduleStatus>('all');

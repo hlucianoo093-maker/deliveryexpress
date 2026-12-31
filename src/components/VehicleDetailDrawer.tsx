@@ -1,5 +1,5 @@
-import { X, Pencil, Wrench, Fuel, Trash2 } from 'lucide-react';
-import type { FuelLog, MaintenanceRecord, Vehicle, VehicleStatus } from '../types';
+import { X, Pencil, Wrench, Trash2 } from 'lucide-react';
+import type { MaintenanceRecord, Vehicle, VehicleStatus } from '../types';
 import {
   FUEL_TYPE_LABELS,
   MAINTENANCE_STATUS_LABELS,
@@ -11,38 +11,34 @@ import {
   formatCurrency,
   formatDateSq,
   formatNumber,
+  normalizeVehicleCategory,
 } from '../constants';
 import { VehicleImage } from './VehicleImage';
 
 interface VehicleDetailDrawerProps {
   vehicle: Vehicle | null;
   maintenance: MaintenanceRecord[];
-  fuelLogs: FuelLog[];
   onClose: () => void;
   onEdit: (vehicle: Vehicle) => void;
   onDelete: (vehicle: Vehicle) => void;
   onQuickStatus: (vehicle: Vehicle, status: VehicleStatus) => Promise<void>;
   onAddMaintenance: (vehicleId: string) => void;
-  onAddFuel: (vehicleId: string) => void;
   canEdit?: boolean;
 }
 
 export function VehicleDetailDrawer({
   vehicle,
   maintenance,
-  fuelLogs,
   onClose,
   onEdit,
   onDelete,
   onQuickStatus,
   onAddMaintenance,
-  onAddFuel,
   canEdit = true,
 }: VehicleDetailDrawerProps) {
   if (!vehicle) return null;
 
   const vMaintenance = maintenance.filter((m) => m.vehicleId === vehicle.id);
-  const vFuel = fuelLogs.filter((f) => f.vehicleId === vehicle.id);
   const insDays = daysUntil(vehicle.insuranceExpiry);
   const techDays = daysUntil(vehicle.inspectionExpiry);
   const kmLeft = vehicle.nextServiceKm - vehicle.odometerKm;
@@ -143,25 +139,19 @@ export function VehicleDetailDrawer({
             <div>
               <p className="text-xs text-slate-500">Kategoria</p>
               <p className="font-medium text-slate-900 mt-0.5">
-                {VEHICLE_CATEGORY_LABELS[vehicle.category]}
+                {VEHICLE_CATEGORY_LABELS[normalizeVehicleCategory(vehicle.category)]}
               </p>
             </div>
             <div>
               <p className="text-xs text-slate-500">Karburanti</p>
               <p className="font-medium text-slate-900 mt-0.5">
-                {FUEL_TYPE_LABELS[vehicle.fuelType]}
+                {vehicle.fuelType ? FUEL_TYPE_LABELS[vehicle.fuelType] : '—'}
               </p>
             </div>
             <div>
               <p className="text-xs text-slate-500">Odometër</p>
               <p className="font-mono font-medium text-slate-900 tabular-nums mt-0.5">
                 {formatNumber(vehicle.odometerKm)} km
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-slate-500">Kapacitet ngarkese</p>
-              <p className="font-mono font-medium text-slate-900 tabular-nums mt-0.5">
-                {formatNumber(vehicle.capacityKg)} kg
               </p>
             </div>
             <div>
@@ -280,48 +270,6 @@ export function VehicleDetailDrawer({
                     </div>
                     <span className="font-mono text-sm font-medium text-slate-900 tabular-nums shrink-0">
                       {formatCurrency(m.costEur)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Fuel History */}
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="font-display text-sm font-semibold text-slate-900">
-                Karburanti ({vFuel.length})
-              </h3>
-              {canEdit && (
-                <button
-                  type="button"
-                  onClick={() => onAddFuel(vehicle.id)}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-orange-600 hover:text-orange-800 cursor-pointer"
-                >
-                  <Fuel className="w-3.5 h-3.5" />
-                  Shto furnizim
-                </button>
-              )}
-            </div>
-            {vFuel.length === 0 ? (
-              <p className="text-xs text-slate-500 py-4 border border-dashed border-slate-200 rounded-lg text-center">
-                Nuk ka furnizime të regjistruara për këtë veturë.
-              </p>
-            ) : (
-              <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl">
-                {vFuel.slice(0, 5).map((f) => (
-                  <div key={f.id} className="px-4 py-3 flex items-center justify-between gap-3 text-sm">
-                    <div>
-                      <p className="font-medium text-slate-900">
-                        {f.liters.toFixed(1)} L · {f.station || 'Pikë karburanti'}
-                      </p>
-                      <p className="text-xs font-mono text-slate-500 tabular-nums mt-0.5">
-                        {formatDateSq(f.date)} · {formatNumber(f.odometerKm)} km
-                      </p>
-                    </div>
-                    <span className="font-mono font-medium text-slate-900 tabular-nums">
-                      {formatCurrency(f.costEur)}
                     </span>
                   </div>
                 ))}

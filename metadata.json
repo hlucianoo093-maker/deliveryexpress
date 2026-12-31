@@ -1,6 +1,6 @@
 {
   "name": "Delivery Express",
-  "description": "Platformë për menaxhimin e flotës së veturave, mirëmbajtjes, karburantit dhe shoferëve të Delivery Express.",
+  "description": "Platformë për menaxhimin e flotës së veturave, mirëmbajtjes, shoferëve dhe njoftimeve të Delivery Express.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

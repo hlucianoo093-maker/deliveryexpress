@@ -121,11 +121,10 @@
         "make": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 60
+          "maxLength": 120
         },
         "model": {
           "type": "string",
-          "minLength": 1,
           "maxLength": 60
         },
         "year": {
@@ -133,7 +132,7 @@
         },
         "category": {
           "type": "string",
-          "enum": ["furgon_madh", "furgon_urban", "kamion_mallrash", "veture_ekspres"]
+          "enum": ["veture", "pikap", "kombi", "furgon_madh", "furgon_urban", "kamion_mallrash", "veture_ekspres"]
         },
         "fuelType": {
           "type": "string",
@@ -187,13 +186,10 @@
         "ownerId",
         "plate",
         "make",
-        "model",
         "year",
         "category",
-        "fuelType",
         "status",
         "odometerKm",
-        "capacityKg",
         "insuranceExpiry",
         "inspectionExpiry",
         "nextServiceKm",

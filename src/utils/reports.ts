@@ -3,7 +3,6 @@ import autoTable from 'jspdf-autotable';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type {
-  FuelLog,
   MaintenanceRecord,
   MaintenanceStatus,
   MaintenanceType,
@@ -33,16 +32,6 @@ export interface ParsedMaintenanceRow {
   costEur: number;
   provider: string;
   status: MaintenanceStatus;
-}
-
-export interface ParsedFuelRow {
-  vehicleId: string;
-  vehiclePlate: string;
-  date: string;
-  liters: number;
-  costEur: number;
-  odometerKm: number;
-  station: string;
 }
 
 export interface ImportParseResult<T> {
@@ -361,121 +350,17 @@ export function exportMaintenancePdf(records: MaintenanceRecord[]): void {
   doc.save(`delivery-express-mirembajtja-${todayIso()}.pdf`);
 }
 
-// --- EXPORTS: Fuel ---
-export function exportFuelCsv(logs: FuelLog[]): void {
-  const headers = [
-    'Data',
-    'Targa',
-    'Pika e karburantit',
-    'Litra',
-    'den/Litër',
-    'Odometër (km)',
-    'Kosto totale (den)',
-  ];
-  const rows = logs.map((l) => {
-    const unit = l.liters > 0 ? (l.costEur / l.liters).toFixed(1) : '0';
-    return [
-      l.date,
-      l.vehiclePlate,
-      l.station || '',
-      l.liters.toFixed(1),
-      unit,
-      l.odometerKm,
-      l.costEur,
-    ]
-      .map(csvCell)
-      .join(',');
-  });
-  const content = `\uFEFF${[headers.map(csvCell).join(','), ...rows].join('\n')}`;
+// --- CSV Templates ---
+export function downloadTemplateCsv(_kind: 'maintenance', vehicles: Vehicle[]): void {
+  const samplePlate = vehicles[0]?.plate || '01-482-DE';
+  const content = `\uFEFF${[
+    'Data,Targa,Lloji,Përshkrimi,Ofruesi,Odometër (km),Statusi,Kosto (den)',
+    `${todayIso()},${samplePlate},Servis periodik,Ndërrim vaji dhe filtrash,Auto Servis Qendra,120000,Planifikuar,14500`,
+  ].join('\n')}`;
   triggerDownload(
     new Blob([content], { type: 'text/csv;charset=utf-8;' }),
-    `delivery-express-karburanti-${todayIso()}.csv`,
+    'shabllon-mirembajtja.csv',
   );
-}
-
-export function exportFuelPdf(logs: FuelLog[]): void {
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
-  const totalLiters = logs.reduce((s, l) => s + (Number(l.liters) || 0), 0);
-  const totalCost = logs.reduce((s, l) => s + (Number(l.costEur) || 0), 0);
-  const avgPrice = totalLiters > 0 ? totalCost / totalLiters : 0;
-
-  doc.setFillColor(29, 78, 216);
-  doc.rect(0, 0, doc.internal.pageSize.getWidth(), 58, 'F');
-  doc.setTextColor(255, 255, 255);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(15);
-  doc.text('Delivery Express — Raporti i Karburantit', 40, 30);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(10);
-  doc.text(
-    `Data: ${formatDateSq(todayIso())}   |   Furnizime: ${logs.length}   |   Litra: ${totalLiters.toFixed(1)} L   |   Mesatarja: ${avgPrice.toFixed(1)} den/L   |   Totali: ${formatCurrency(totalCost)}`,
-    40,
-    46,
-  );
-
-  autoTable(doc, {
-    startY: 78,
-    head: [['Data', 'Targa', 'Pika e karburantit', 'Litra', 'den/Litër', 'Odometër', 'Kosto totale (den)']],
-    body: logs.map((l) => [
-      l.date,
-      l.vehiclePlate,
-      l.station || '-',
-      `${l.liters.toFixed(1)} L`,
-      `${l.liters > 0 ? (l.costEur / l.liters).toFixed(1) : '0.0'} den`,
-      `${formatNumber(l.odometerKm)} km`,
-      formatCurrency(l.costEur),
-    ]),
-    foot: [['', '', 'TOTALI:', `${totalLiters.toFixed(1)} L`, `${avgPrice.toFixed(1)} den`, '', formatCurrency(totalCost)]],
-    theme: 'striped',
-    styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 6, textColor: [15, 23, 42] },
-    headStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: 'bold' },
-    footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: 'bold' },
-    columnStyles: {
-      0: { cellWidth: 78 },
-      1: { cellWidth: 82, fontStyle: 'bold' },
-      3: { halign: 'right' },
-      4: { halign: 'right' },
-      5: { halign: 'right' },
-      6: { halign: 'right', fontStyle: 'bold' },
-    },
-    didDrawPage: (data) => {
-      const pageCount = doc.getNumberOfPages();
-      doc.setFontSize(8);
-      doc.setTextColor(100, 116, 139);
-      doc.text(
-        `Faqja ${data.pageNumber} / ${pageCount}`,
-        doc.internal.pageSize.getWidth() - 40,
-        doc.internal.pageSize.getHeight() - 20,
-        { align: 'right' },
-      );
-    },
-  });
-
-  doc.save(`delivery-express-karburanti-${todayIso()}.pdf`);
-}
-
-// --- CSV Templates ---
-export function downloadTemplateCsv(kind: 'maintenance' | 'fuel', vehicles: Vehicle[]): void {
-  const samplePlate = vehicles[0]?.plate || '01-482-DE';
-  if (kind === 'maintenance') {
-    const content = `\uFEFF${[
-      'Data,Targa,Lloji,Përshkrimi,Ofruesi,Odometër (km),Statusi,Kosto (den)',
-      `${todayIso()},${samplePlate},Servis periodik,Ndërrim vaji dhe filtrash,Auto Servis Qendra,120000,Planifikuar,14500`,
-    ].join('\n')}`;
-    triggerDownload(
-      new Blob([content], { type: 'text/csv;charset=utf-8;' }),
-      'shabllon-mirembajtja.csv',
-    );
-  } else {
-    const content = `\uFEFF${[
-      'Data,Targa,Pika e karburantit,Litra,Odometër (km),Kosto totale (den)',
-      `${todayIso()},${samplePlate},Makpetrol Shkup,65.0,118900,5600`,
-    ].join('\n')}`;
-    triggerDownload(
-      new Blob([content], { type: 'text/csv;charset=utf-8;' }),
-      'shabllon-karburanti.csv',
-    );
-  }
 }
 
 // --- IMPORTS: Maintenance ---
@@ -615,158 +500,6 @@ export async function parseMaintenanceFile(
     skipped.push({
       line: 1,
       reason: 'Nuk u gjetën rreshta validë mirëmbajtjeje në këtë skedar PDF.',
-      preview: file.name,
-    });
-  }
-
-  return { valid, skipped, format: 'pdf' };
-}
-
-// --- IMPORTS: Fuel ---
-export async function parseFuelFile(
-  file: File,
-  vehicles: Vehicle[],
-): Promise<ImportParseResult<ParsedFuelRow>> {
-  const isPdf = file.name.toLowerCase().endsWith('.pdf') || file.type === 'application/pdf';
-  const valid: ParsedFuelRow[] = [];
-  const skipped: Array<{ line: number; reason: string; preview: string }> = [];
-
-  if (!isPdf) {
-    const text = await file.text();
-    const rows = parseCsvRows(text);
-    if (rows.length < 2) {
-      return { valid, skipped: [{ line: 1, reason: 'Skedari CSV është bosh ose nuk ka rreshta.', preview: '' }], format: 'csv' };
-    }
-
-    const headers = rows[0];
-    const iDate = findCol(headers, ['data', 'date']);
-    const iPlate = findCol(headers, ['targa', 'plate', 'vehicleplate']);
-    const iStation = findCol(headers, ['pika', 'station', 'pompa']);
-    const iLiters = findCol(headers, ['litra', 'liters', 'litres', 'sasia']);
-    const iOdo = findCol(headers, ['odometer', 'odometër', 'km']);
-    const iCost = findCol(headers, ['kosto totale', 'kosto', 'cost', 'total']);
-
-    if (iPlate === -1 || iLiters === -1 || iCost === -1) {
-      return {
-        valid,
-        skipped: [
-          {
-            line: 1,
-            reason: 'Mungojnë kolonat e detyrueshme "Targa", "Litra" ose "Kosto".',
-            preview: headers.join(', '),
-          },
-        ],
-        format: 'csv',
-      };
-    }
-
-    for (let r = 1; r < rows.length; r += 1) {
-      const cols = rows[r];
-      const preview = cols.slice(0, 4).join(' · ');
-      const plateRaw = cols[iPlate] || '';
-      const vehicle = findVehicleByPlate(plateRaw, vehicles);
-      if (!vehicle) {
-        skipped.push({ line: r + 1, reason: `Targa "${plateRaw || 'bosh'}" nuk u gjet në flotë.`, preview });
-        continue;
-      }
-
-      const date = iDate >= 0 ? normalizeDateInput(cols[iDate] || '') : todayIso();
-      if (!date) {
-        skipped.push({ line: r + 1, reason: 'Data nuk është valide (YYYY-MM-DD ose DD.MM.YYYY).', preview });
-        continue;
-      }
-
-      const liters = parseLocaleNumber(cols[iLiters] || '');
-      if (Number.isNaN(liters) || liters <= 0 || liters > 2000) {
-        skipped.push({ line: r + 1, reason: 'Vlera e litrave nuk është valide (0.1–2000).', preview });
-        continue;
-      }
-
-      const cost = parseLocaleNumber(cols[iCost] || '');
-      if (Number.isNaN(cost) || cost <= 0 || cost > 5000000) {
-        skipped.push({ line: r + 1, reason: 'Kosto nuk është valide.', preview });
-        continue;
-      }
-
-      const odo = iOdo >= 0 ? parseLocaleNumber(cols[iOdo] || '') : vehicle.odometerKm;
-      const safeOdo = !Number.isNaN(odo) && odo >= 0 && odo <= 5000000 ? Math.round(odo) : vehicle.odometerKm;
-      const station = (iStation >= 0 ? cols[iStation] || '' : '').trim().slice(0, 100);
-
-      valid.push({
-        vehicleId: vehicle.id,
-        vehiclePlate: vehicle.plate,
-        date,
-        liters,
-        costEur: cost,
-        odometerKm: safeOdo,
-        station: station === '-' ? '' : station,
-      });
-    }
-    return { valid, skipped, format: 'csv' };
-  }
-
-  // PDF parsing (supports exported Delivery Express fuel PDFs & similar tables)
-  const lines = await extractPdfLines(file);
-  lines.forEach((cells, idx) => {
-    const joined = cells.join(' ');
-    if (/TOTALI|Raporti i|Mesatarja|Faqja \d+/i.test(joined)) return;
-    const dateToken = cells.find((c) => /^\d{4}-\d{2}-\d{2}$/.test(c) || /^\d{1,2}[./-]\d{1,2}[./-]\d{4}$/.test(c));
-    if (!dateToken) return;
-
-    const date = normalizeDateInput(dateToken);
-    if (!date) return;
-
-    const matchedVehicle = vehicles.find((v) => {
-      const compact = v.plate.toUpperCase().replace(/[^A-Z0-9]/g, '');
-      return cells.some((c) => c.toUpperCase().replace(/[^A-Z0-9]/g, '') === compact);
-    });
-
-    if (!matchedVehicle) {
-      skipped.push({ line: idx + 1, reason: 'Targa nuk u gjet në flotë.', preview: joined.slice(0, 60) });
-      return;
-    }
-
-    const litersCell = cells.find((c) => /\bL$/i.test(c) || /litra/i.test(c));
-    const liters = parseLocaleNumber(litersCell || '');
-    if (Number.isNaN(liters) || liters <= 0 || liters > 2000) {
-      skipped.push({ line: idx + 1, reason: 'Litrat nuk u lexuan dot nga PDF.', preview: joined.slice(0, 60) });
-      return;
-    }
-
-    // Last den cell is total cost (unit price is earlier)
-    const denCell = [...cells].reverse().find((c) => /den|mkd/i.test(c));
-    const cost = parseLocaleNumber(denCell || '');
-    if (Number.isNaN(cost) || cost <= 0 || cost > 5000000) {
-      skipped.push({ line: idx + 1, reason: 'Kosto totale nuk u lexua dot nga PDF.', preview: joined.slice(0, 60) });
-      return;
-    }
-
-    const kmCell = cells.find((c) => /km$/i.test(c));
-    const parsedKm = kmCell ? parseLocaleNumber(kmCell) : matchedVehicle.odometerKm;
-    const safeOdo = !Number.isNaN(parsedKm) && parsedKm >= 0 && parsedKm <= 5000000 ? Math.round(parsedKm) : matchedVehicle.odometerKm;
-
-    const plateIdx = cells.findIndex((c) =>
-      c.toUpperCase().replace(/[^A-Z0-9]/g, '') === matchedVehicle.plate.toUpperCase().replace(/[^A-Z0-9]/g, ''),
-    );
-    const stationRaw = plateIdx >= 0 && cells[plateIdx + 1] && !/\bL$/i.test(cells[plateIdx + 1])
-      ? cells[plateIdx + 1]
-      : '';
-
-    valid.push({
-      vehicleId: matchedVehicle.id,
-      vehiclePlate: matchedVehicle.plate,
-      date,
-      liters,
-      costEur: cost,
-      odometerKm: safeOdo,
-      station: stationRaw === '-' ? '' : stationRaw.trim().slice(0, 100),
-    });
-  });
-
-  if (valid.length === 0 && skipped.length === 0) {
-    skipped.push({
-      line: 1,
-      reason: 'Nuk u gjetën rreshta validë karburanti në këtë skedar PDF.',
       preview: file.name,
     });
   }

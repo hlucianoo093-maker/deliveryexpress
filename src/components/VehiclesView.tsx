@@ -28,6 +28,7 @@ import {
   daysUntil,
   formatDateSq,
   formatNumber,
+  normalizeVehicleCategory,
 } from '../constants';
 import {
   getVehicleReminders,
@@ -143,7 +144,9 @@ export function VehiclesView({
     return vehicles
       .filter((v) => {
         if (statusFilter !== 'all' && v.status !== statusFilter) return false;
-        if (categoryFilter !== 'all' && v.category !== categoryFilter) return false;
+        if (categoryFilter !== 'all' && normalizeVehicleCategory(v.category) !== categoryFilter) {
+          return false;
+        }
         if (onlyWithReminders && (remindersByVehicle.get(v.id) || []).length === 0) {
           return false;
         }
@@ -151,7 +154,7 @@ export function VehiclesView({
         return (
           v.plate.toLowerCase().includes(q) ||
           v.make.toLowerCase().includes(q) ||
-          v.model.toLowerCase().includes(q) ||
+          (v.model || '').toLowerCase().includes(q) ||
           (v.assignedDriverName || '').toLowerCase().includes(q)
         );
       })
@@ -167,14 +170,12 @@ export function VehiclesView({
   const handleExportCsv = () => {
     const headers = [
       'Targa',
-      'Marka',
-      'Modeli',
+      'Marka dhe modeli',
       'Viti',
       'Kategoria',
       'Karburanti',
       'Statusi',
       'Odometër (km)',
-      'Kapacitet (kg)',
       'Shoferi',
       'Sigurimi',
       'Regjistrimi / Kontrolli Teknik',
@@ -187,14 +188,12 @@ export function VehiclesView({
         .join(' | ');
       return [
         v.plate,
-        v.make,
-        v.model,
+        [v.make, v.model].filter(Boolean).join(' '),
         v.year,
-        VEHICLE_CATEGORY_LABELS[v.category],
-        FUEL_TYPE_LABELS[v.fuelType],
+        VEHICLE_CATEGORY_LABELS[normalizeVehicleCategory(v.category)],
+        v.fuelType ? FUEL_TYPE_LABELS[v.fuelType] : '',
         VEHICLE_STATUS_LABELS[v.status],
         v.odometerKm,
-        v.capacityKg,
         v.assignedDriverName || '',
         v.insuranceExpiry,
         v.inspectionExpiry,
@@ -576,7 +575,8 @@ export function VehiclesView({
                       {v.make} {v.model}
                     </h3>
                     <p className="text-xs text-slate-500 mt-1">
-                      {VEHICLE_CATEGORY_LABELS[v.category]} · {FUEL_TYPE_LABELS[v.fuelType]} · {v.year}
+                      {VEHICLE_CATEGORY_LABELS[normalizeVehicleCategory(v.category)]}
+                      {v.fuelType ? ` · ${FUEL_TYPE_LABELS[v.fuelType]}` : ''} · {v.year}
                     </p>
                   </div>
 

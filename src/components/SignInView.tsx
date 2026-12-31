@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, Fuel, ShieldCheck, Truck, Wrench } from 'lucide-react';
+import { Eye, EyeOff, ShieldCheck, Truck, Users, Wrench } from 'lucide-react';
 import { BRAND_LOGO_URL, HERO_FLEET_IMAGE } from '../constants';
 import { FIREBASE_AUTH_PROVIDERS_URL } from '../firebase';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -162,11 +162,11 @@ export function SignInView({
             </div>
             <div>
               <div className="flex items-center gap-2 text-slate-900 font-medium text-xs mb-1">
-                <Fuel className="w-4 h-4 text-orange-500" />
-                Karburant
+                <Users className="w-4 h-4 text-orange-500" />
+                Orare & Njoftime
               </div>
               <p className="text-[11px] text-slate-500 leading-relaxed">
-                Monitorim i litrave, çmimit mesatar dhe shpenzimeve.
+                Menaxhim i ditëve të lira dhe njoftimeve për shoferët.
               </p>
             </div>
           </div>

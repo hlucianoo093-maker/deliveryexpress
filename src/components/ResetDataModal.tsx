@@ -4,7 +4,6 @@ import { AlertTriangle, Trash2, X } from 'lucide-react';
 export interface ResetDataSelection {
   vehicles: boolean;
   maintenance: boolean;
-  fuelLogs: boolean;
   drivers: boolean;
   driverSchedules: boolean;
 }
@@ -13,7 +12,6 @@ interface ResetDataModalProps {
   counts: {
     vehicles: number;
     maintenance: number;
-    fuelLogs: number;
     drivers: number;
     driverSchedules: number;
   };
@@ -25,7 +23,6 @@ export function ResetDataModal({ counts, onConfirm, onClose }: ResetDataModalPro
   const [selection, setSelection] = useState<ResetDataSelection>({
     vehicles: false,
     maintenance: counts.maintenance > 0,
-    fuelLogs: counts.fuelLogs > 0,
     drivers: false,
     driverSchedules: false,
   });
@@ -36,14 +33,12 @@ export function ResetDataModal({ counts, onConfirm, onClose }: ResetDataModalPro
   const selectedTotal =
     (selection.vehicles ? counts.vehicles : 0) +
     (selection.maintenance ? counts.maintenance : 0) +
-    (selection.fuelLogs ? counts.fuelLogs : 0) +
     (selection.drivers ? counts.drivers : 0) +
     (selection.driverSchedules ? counts.driverSchedules : 0);
 
   const anyChecked =
     selection.vehicles ||
     selection.maintenance ||
-    selection.fuelLogs ||
     selection.drivers ||
     selection.driverSchedules;
 
@@ -53,13 +48,11 @@ export function ResetDataModal({ counts, onConfirm, onClose }: ResetDataModalPro
     const allSelected =
       selection.vehicles &&
       selection.maintenance &&
-      selection.fuelLogs &&
       selection.drivers &&
       selection.driverSchedules;
     setSelection({
       vehicles: !allSelected,
       maintenance: !allSelected,
-      fuelLogs: !allSelected,
       drivers: !allSelected,
       driverSchedules: !allSelected,
     });
@@ -82,7 +75,6 @@ export function ResetDataModal({ counts, onConfirm, onClose }: ResetDataModalPro
   const items: Array<{ key: keyof ResetDataSelection; label: string; count: number; hint: string }> = [
     { key: 'vehicles', label: 'Veturat', count: counts.vehicles, hint: 'Të gjitha mjetet e regjistruara në flotë' },
     { key: 'maintenance', label: 'Mirëmbajtja', count: counts.maintenance, hint: 'Përfshin edhe regjistrat e përfunduar' },
-    { key: 'fuelLogs', label: 'Karburanti', count: counts.fuelLogs, hint: 'Të gjitha furnizimet me karburant' },
     { key: 'drivers', label: 'Shoferët', count: counts.drivers, hint: 'Lista dhe të dhënat e shoferëve' },
     { key: 'driverSchedules', label: 'Oraret e shoferëve', count: counts.driverSchedules, hint: 'Turnet, lirshmëria dhe pushimet me data' },
   ];
@@ -135,7 +127,6 @@ export function ResetDataModal({ counts, onConfirm, onClose }: ResetDataModalPro
               >
                 {selection.vehicles &&
                 selection.maintenance &&
-                selection.fuelLogs &&
                 selection.drivers &&
                 selection.driverSchedules
                   ? 'Hiq të gjitha'

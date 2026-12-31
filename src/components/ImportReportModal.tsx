@@ -3,32 +3,25 @@ import { AlertCircle, Download, FileSpreadsheet, FileText, Upload, X } from 'luc
 import type { Vehicle } from '../types';
 import {
   downloadTemplateCsv,
-  parseFuelFile,
   parseMaintenanceFile,
   type ImportParseResult,
-  type ParsedFuelRow,
   type ParsedMaintenanceRow,
 } from '../utils/reports';
 import {
   MAINTENANCE_TYPE_LABELS,
   formatCurrency,
   formatDateSq,
-  formatNumber,
 } from '../constants';
 
 interface ImportReportModalProps {
-  kind: 'maintenance' | 'fuel';
   vehicles: Vehicle[];
-  onImportMaintenance?: (rows: ParsedMaintenanceRow[]) => Promise<void>;
-  onImportFuel?: (rows: ParsedFuelRow[]) => Promise<void>;
+  onImportMaintenance: (rows: ParsedMaintenanceRow[]) => Promise<void>;
   onClose: () => void;
 }
 
 export function ImportReportModal({
-  kind,
   vehicles,
   onImportMaintenance,
-  onImportFuel,
   onClose,
 }: ImportReportModalProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -37,9 +30,7 @@ export function ImportReportModal({
   const [importing, setImporting] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<
-    ImportParseResult<ParsedMaintenanceRow | ParsedFuelRow> | null
-  >(null);
+  const [result, setResult] = useState<ImportParseResult<ParsedMaintenanceRow> | null>(null);
 
   const processFile = async (file: File) => {
     setError(null);
@@ -52,10 +43,7 @@ export function ImportReportModal({
     setParsing(true);
     setFileName(file.name);
     try {
-      const parsed =
-        kind === 'maintenance'
-          ? await parseMaintenanceFile(file, vehicles)
-          : await parseFuelFile(file, vehicles);
+      const parsed = await parseMaintenanceFile(file, vehicles);
       setResult(parsed);
     } catch (err) {
       console.error('Import parse error:', err);
@@ -83,11 +71,7 @@ export function ImportReportModal({
     setImporting(true);
     setError(null);
     try {
-      if (kind === 'maintenance' && onImportMaintenance) {
-        await onImportMaintenance(result.valid as ParsedMaintenanceRow[]);
-      } else if (kind === 'fuel' && onImportFuel) {
-        await onImportFuel(result.valid as ParsedFuelRow[]);
-      }
+      await onImportMaintenance(result.valid);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Importi dështoi.');
@@ -96,10 +80,7 @@ export function ImportReportModal({
     }
   };
 
-  const title =
-    kind === 'maintenance'
-      ? 'Importo raport mirëmbajtjeje (CSV / PDF)'
-      : 'Importo raport karburanti (CSV / PDF)';
+  const title = 'Importo raport mirëmbajtjeje (CSV / PDF)';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -129,7 +110,7 @@ export function ImportReportModal({
             </p>
             <button
               type="button"
-              onClick={() => downloadTemplateCsv(kind, vehicles)}
+              onClick={() => downloadTemplateCsv('maintenance', vehicles)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 font-medium text-orange-600 bg-orange-50 hover:bg-orange-100 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
@@ -208,9 +189,7 @@ export function ImportReportModal({
                       <tr>
                         <th className="py-2 px-3">Data</th>
                         <th className="py-2 px-3">Targa</th>
-                        <th className="py-2 px-3">
-                          {kind === 'maintenance' ? 'Lloji / Përshkrimi' : 'Litra / Pika'}
-                        </th>
+                        <th className="py-2 px-3">Lloji / Përshkrimi</th>
                         <th className="py-2 px-3 text-right">Kosto</th>
                       </tr>
                     </thead>
@@ -218,17 +197,13 @@ export function ImportReportModal({
                       {result.valid.slice(0, 10).map((row, idx) => (
                         <tr key={idx}>
                           <td className="py-2 px-3 font-mono text-slate-600 whitespace-nowrap">
-                            {kind === 'maintenance'
-                              ? formatDateSq((row as ParsedMaintenanceRow).serviceDate)
-                              : formatDateSq((row as ParsedFuelRow).date)}
+                            {formatDateSq(row.serviceDate)}
                           </td>
                           <td className="py-2 px-3 font-mono font-semibold text-slate-900 whitespace-nowrap">
                             {row.vehiclePlate}
                           </td>
                           <td className="py-2 px-3 text-slate-600 truncate max-w-[200px]">
-                            {kind === 'maintenance'
-                              ? `${MAINTENANCE_TYPE_LABELS[(row as ParsedMaintenanceRow).type]} · ${(row as ParsedMaintenanceRow).description}`
-                              : `${(row as ParsedFuelRow).liters.toFixed(1)} L · ${(row as ParsedFuelRow).station || '—'} · ${formatNumber(row.odometerKm)} km`}
+                            {MAINTENANCE_TYPE_LABELS[row.type]} · {row.description}
                           </td>
                           <td className="py-2 px-3 text-right font-mono font-medium text-slate-900 whitespace-nowrap">
                             {formatCurrency(row.costEur)}

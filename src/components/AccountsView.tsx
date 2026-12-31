@@ -172,7 +172,7 @@ export function AccountsView({
             Fshirja e të dhënave të flotës
           </h3>
           <p className="text-xs text-slate-600 mt-1 max-w-xl leading-relaxed">
-            Fshini në masë veturat, mirëmbajtjen, furnizimet e karburantit ose shoferët
+            Fshini në masë veturat, mirëmbajtjen ose shoferët
             (aktualisht <span className="font-mono font-medium tabular-nums">{totalFleetRecords}</span>{' '}
             regjistra). Llogaritë e kompanisë mbeten të paprekura.
           </p>

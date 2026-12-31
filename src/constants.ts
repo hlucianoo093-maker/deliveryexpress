@@ -20,8 +20,8 @@ export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
 };
 
 export const COMPANY_ROLE_DESCRIPTIONS: Record<CompanyRole, string> = {
-  admin: 'Menaxhim i plotë i veturave, shoferëve, serviseve, karburantit dhe njoftimeve.',
-  menaxher: 'Shton dhe përditëson vetura, shoferë, servise, furnizime dhe dërgon njoftime.',
+  admin: 'Menaxhim i plotë i veturave, shoferëve, serviseve dhe njoftimeve.',
+  menaxher: 'Shton dhe përditëson vetura, shoferë, servise dhe dërgon njoftime.',
   shikues: 'Sheh panelin, raportet dhe të dhënat pa ndryshuar regjistrimet.',
   shofer: 'Qasje vetëm lexim për njoftimet, orarin/ditët e lira dhe veturat e flotës.',
 };
@@ -68,18 +68,32 @@ export const BRAND_LOGO_URL =
 export const HERO_FLEET_IMAGE = '/src/assets/images/hero_fleet_branded_1798630382292.jpg';
 
 export const CATEGORY_IMAGES: Record<VehicleCategory, string> = {
-  furgon_madh: '/src/assets/images/van_sprinter_branded_1798630383896.jpg',
-  furgon_urban: '/src/assets/images/van_compact_branded_1798630384398.jpg',
-  kamion_mallrash: '/src/assets/images/truck_box_branded_1798630384240.jpg',
-  veture_ekspres: '/src/assets/images/van_compact_branded_1798630384398.jpg',
+  veture: '/src/assets/images/van_compact_branded_1798630384398.jpg',
+  pikap: '/src/assets/images/truck_box_branded_1798630384240.jpg',
+  kombi: '/src/assets/images/van_sprinter_branded_1798630383896.jpg',
 };
 
 export const VEHICLE_CATEGORY_LABELS: Record<VehicleCategory, string> = {
-  furgon_madh: 'Furgon i madh',
-  furgon_urban: 'Furgon urban',
-  kamion_mallrash: 'Kamion mallrash',
-  veture_ekspres: 'Veturë ekspres',
+  veture: 'Veturë',
+  pikap: 'Pikap',
+  kombi: 'Kombi',
 };
+
+export function normalizeVehicleCategory(raw?: string): VehicleCategory {
+  switch (raw) {
+    case 'veture':
+    case 'veture_ekspres':
+      return 'veture';
+    case 'pikap':
+    case 'furgon_urban':
+      return 'pikap';
+    case 'kombi':
+    case 'furgon_madh':
+    case 'kamion_mallrash':
+    default:
+      return 'kombi';
+  }
+}
 
 export const FUEL_TYPE_LABELS: Record<FuelType, string> = {
   nafte: 'Naftë',

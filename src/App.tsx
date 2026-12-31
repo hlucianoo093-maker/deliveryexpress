@@ -22,7 +22,6 @@ import {
 } from 'firebase/firestore';
 import {
   Bell,
-  Fuel,
   LayoutDashboard,
   Lock,
   LogOut,
@@ -51,7 +50,6 @@ import type {
   Driver,
   DriverNotification,
   DriverSchedule,
-  FuelLog,
   MaintenanceRecord,
   MaintenanceStatus,
   NavSection,
@@ -66,7 +64,6 @@ import { OverviewView } from './components/OverviewView';
 import { VehiclesView } from './components/VehiclesView';
 import { VehicleDetailDrawer } from './components/VehicleDetailDrawer';
 import { MaintenanceView } from './components/MaintenanceView';
-import { FuelView } from './components/FuelView';
 import { DriversView } from './components/DriversView';
 import { NotificationsView } from './components/NotificationsView';
 import {
@@ -82,17 +79,15 @@ import {
 } from './components/DriverScheduleModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import type { ParsedFuelRow, ParsedMaintenanceRow } from './utils/reports';
+import type { ParsedMaintenanceRow } from './utils/reports';
 import {
   AccountModal,
   ConfirmDeleteModal,
   DriverModal,
-  FuelModal,
   MaintenanceModal,
   VehicleModal,
   type AccountFormData,
   type DriverFormData,
-  type FuelFormData,
   type MaintenanceFormData,
   type VehicleFormData,
 } from './components/Modals';
@@ -101,7 +96,6 @@ const BASE_NAV_ITEMS: Array<{ id: NavSection; label: string; icon: typeof Layout
   { id: 'overview', label: 'Përmbledhje', icon: LayoutDashboard },
   { id: 'vehicles', label: 'Veturat', icon: Truck },
   { id: 'maintenance', label: 'Mirëmbajtja', icon: Wrench },
-  { id: 'fuel', label: 'Karburanti', icon: Fuel },
   { id: 'drivers', label: 'Shoferët', icon: Users },
   { id: 'notifications', label: 'Njoftimet', icon: Bell },
 ];
@@ -116,7 +110,6 @@ const PAGE_TITLES: Record<NavSection, { title: string; ctaLabel: string }> = {
   overview: { title: 'Përmbledhje', ctaLabel: 'Shto veturë' },
   vehicles: { title: 'Veturat e flotës', ctaLabel: 'Shto veturë' },
   maintenance: { title: 'Mirëmbajtja & serviset', ctaLabel: 'Regjistro servis' },
-  fuel: { title: 'Furnizimi me karburant', ctaLabel: 'Shto furnizim' },
   drivers: { title: 'Shoferët', ctaLabel: 'Shto shofer' },
   notifications: { title: 'Njoftimet për shoferët', ctaLabel: 'Njoftim i ri' },
   accounts: { title: 'Llogaritë e kompanisë', ctaLabel: 'Krijo llogari' },
@@ -135,13 +128,16 @@ function FleetApp() {
   const [userDisplayName, setUserDisplayName] = useState<string>('');
 
   const [section, setSection] = useState<NavSection>('overview');
+  const [requestedDriversTab, setRequestedDriversTab] = useState<{
+    tab: 'list' | 'schedule' | 'days_off';
+    nonce: number;
+  } | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [driverSchedules, setDriverSchedules] = useState<DriverSchedule[]>([]);
   const [maintenance, setMaintenance] = useState<MaintenanceRecord[]>([]);
-  const [fuelLogs, setFuelLogs] = useState<FuelLog[]>([]);
   const [notifications, setNotifications] = useState<DriverNotification[]>([]);
   const [accounts, setAccounts] = useState<CompanyAccount[]>([]);
   const [readNotificationIds, setReadNotificationIds] = useState<string[]>([]);
@@ -163,9 +159,6 @@ function FleetApp() {
     editing: MaintenanceRecord | null;
     defaultVehicleId?: string;
   }>({ open: false, editing: null });
-  const [fuelModal, setFuelModal] = useState<{ open: boolean; defaultVehicleId?: string }>({
-    open: false,
-  });
   const [accountModal, setAccountModal] = useState<{
     open: boolean;
     editing: CompanyAccount | null;
@@ -181,10 +174,10 @@ function FleetApp() {
     open: boolean;
     editing: DriverNotification | null;
   }>({ open: false, editing: null });
-  const [importModal, setImportModal] = useState<'maintenance' | 'fuel' | null>(null);
+  const [importModal, setImportModal] = useState<boolean>(false);
   const [resetDataOpen, setResetDataOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{
-    type: 'vehicle' | 'driver' | 'schedule' | 'maintenance' | 'fuel' | 'notification' | 'account';
+    type: 'vehicle' | 'driver' | 'schedule' | 'maintenance' | 'notification' | 'account';
     id: string;
     label: string;
   } | null>(null);
@@ -321,7 +314,6 @@ function FleetApp() {
       setDrivers([]);
       setDriverSchedules([]);
       setMaintenance([]);
-      setFuelLogs([]);
       setNotifications([]);
       setAccounts([]);
       setLoadingData(false);
@@ -329,7 +321,7 @@ function FleetApp() {
     }
 
     setLoadingData(true);
-    const totalStreams = isSuperAdmin ? 7 : 6;
+    const totalStreams = isSuperAdmin ? 6 : 5;
     let readyCount = 0;
     const markReady = () => {
       readyCount += 1;
@@ -370,18 +362,6 @@ function FleetApp() {
         markReady();
       },
       (err) => handleFirestoreError(err, OperationType.LIST, 'maintenance'),
-    );
-
-    const unsubFuel = onSnapshot(
-      query(collection(db, 'fuelLogs'), limit(200)),
-      (snap) => {
-        const list = snap.docs
-          .map((d) => ({ id: d.id, ...(d.data() as Omit<FuelLog, 'id'>) }))
-          .sort((a, b) => b.date.localeCompare(a.date));
-        setFuelLogs(list);
-        markReady();
-      },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'fuelLogs'),
     );
 
     const unsubSchedules = onSnapshot(
@@ -430,7 +410,6 @@ function FleetApp() {
       unsubVehicles();
       unsubDrivers();
       unsubMaintenance();
-      unsubFuel();
       unsubSchedules();
       unsubNotifications();
       unsubAccounts();
@@ -653,36 +632,6 @@ function FleetApp() {
     }
   };
 
-  const handleSaveFuel = async (data: FuelFormData) => {
-    if (!uid || !canEditFleet) return;
-    const { updateOdometer, ...payload } = data;
-    try {
-      if (updateOdometer) {
-        const batch = writeBatch(db);
-        const fRef = doc(collection(db, 'fuelLogs'));
-        batch.set(fRef, {
-          ownerId: uid,
-          ...payload,
-          createdAt: serverTimestamp(),
-        });
-        batch.update(doc(db, 'vehicles', payload.vehicleId), {
-          odometerKm: payload.odometerKm,
-          updatedAt: serverTimestamp(),
-        });
-        await batch.commit();
-      } else {
-        await addDoc(collection(db, 'fuelLogs'), {
-          ownerId: uid,
-          ...payload,
-          createdAt: serverTimestamp(),
-        });
-      }
-      showToast('Furnizimi me karburant u regjistrua.');
-    } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, 'fuelLogs');
-    }
-  };
-
   const handleImportMaintenance = async (rows: ParsedMaintenanceRow[]) => {
     if (!uid || !canEditFleet || rows.length === 0) return;
     const CHUNK = 200;
@@ -711,34 +660,6 @@ function FleetApp() {
       showToast(`U importuan ${rows.length} regjistra mirëmbajtjeje.`);
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, 'maintenance');
-    }
-  };
-
-  const handleImportFuel = async (rows: ParsedFuelRow[]) => {
-    if (!uid || !canEditFleet || rows.length === 0) return;
-    const CHUNK = 200;
-    try {
-      for (let i = 0; i < rows.length; i += CHUNK) {
-        const batch = writeBatch(db);
-        for (const r of rows.slice(i, i + CHUNK)) {
-          const ref = doc(collection(db, 'fuelLogs'));
-          batch.set(ref, {
-            ownerId: uid,
-            vehicleId: r.vehicleId,
-            vehiclePlate: r.vehiclePlate,
-            date: r.date,
-            liters: r.liters,
-            costEur: r.costEur,
-            odometerKm: r.odometerKm,
-            station: r.station,
-            createdAt: serverTimestamp(),
-          });
-        }
-        await batch.commit();
-      }
-      showToast(`U importuan ${rows.length} furnizime karburanti.`);
-    } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, 'fuelLogs');
     }
   };
 
@@ -962,9 +883,6 @@ function FleetApp() {
     if (selection.maintenance) {
       maintenance.forEach((m) => refs.push(doc(db, 'maintenance', m.id)));
     }
-    if (selection.fuelLogs) {
-      fuelLogs.forEach((f) => refs.push(doc(db, 'fuelLogs', f.id)));
-    }
     if (selection.drivers) {
       drivers.forEach((d) => refs.push(doc(db, 'drivers', d.id)));
     }
@@ -999,7 +917,6 @@ function FleetApp() {
       driver: 'drivers',
       schedule: 'driverSchedules',
       maintenance: 'maintenance',
-      fuel: 'fuelLogs',
       notification: 'notifications',
       account: 'companyAccounts',
     } as const;
@@ -1029,12 +946,6 @@ function FleetApp() {
         setVehicleModal({ open: true, editing: null });
       } else {
         setMaintenanceModal({ open: true, editing: null });
-      }
-    } else if (section === 'fuel') {
-      if (vehicles.length === 0) {
-        setVehicleModal({ open: true, editing: null });
-      } else {
-        setFuelModal({ open: true });
       }
     } else if (section === 'drivers') {
       setDriverModal({ open: true, editing: null });
@@ -1426,7 +1337,6 @@ function FleetApp() {
               totalFleetRecords={
                 vehicles.length +
                 maintenance.length +
-                fuelLogs.length +
                 drivers.length +
                 driverSchedules.length
               }
@@ -1446,9 +1356,13 @@ function FleetApp() {
             <OverviewView
               vehicles={vehicles}
               drivers={drivers}
+              driverSchedules={driverSchedules}
               maintenance={maintenance}
-              fuelLogs={fuelLogs}
               onNavigate={setSection}
+              onOpenDaysOff={() => {
+                setRequestedDriversTab({ tab: 'days_off', nonce: Date.now() });
+                setSection('drivers');
+              }}
               onAddVehicle={() => canEditFleet && setVehicleModal({ open: true, editing: null })}
               onSelectVehicle={(v) => setSelectedVehicleId(v.id)}
             />
@@ -1476,7 +1390,7 @@ function FleetApp() {
               isAdmin={isSuperAdmin}
               canEdit={canEditFleet}
               onAdd={() => canEditFleet && setMaintenanceModal({ open: true, editing: null })}
-              onImport={() => canEditFleet && setImportModal('maintenance')}
+              onImport={() => canEditFleet && setImportModal(true)}
               onEdit={(r) => canEditFleet && setMaintenanceModal({ open: true, editing: r })}
               onDelete={(r) =>
                 canEditFleet &&
@@ -1487,22 +1401,6 @@ function FleetApp() {
                 })
               }
               onAdvanceStatus={handleAdvanceMaintenanceStatus}
-            />
-          ) : section === 'fuel' ? (
-            <FuelView
-              logs={fuelLogs}
-              vehicles={vehicles}
-              canEdit={canEditFleet}
-              onAdd={() => canEditFleet && setFuelModal({ open: true })}
-              onImport={() => canEditFleet && setImportModal('fuel')}
-              onDelete={(l) =>
-                canEditFleet &&
-                setDeleteTarget({
-                  type: 'fuel',
-                  id: l.id,
-                  label: `Furnizimi (${l.vehiclePlate})`,
-                })
-              }
             />
           ) : (
             <DriversView
@@ -1545,6 +1443,7 @@ function FleetApp() {
                   label: `Orari i ${sched.driverName}`,
                 })
               }
+              requestedTab={requestedDriversTab}
             />
           )}
         </main>
@@ -1554,7 +1453,6 @@ function FleetApp() {
       <VehicleDetailDrawer
         vehicle={selectedVehicle}
         maintenance={maintenance}
-        fuelLogs={fuelLogs}
         canEdit={canEditFleet}
         onClose={() => setSelectedVehicleId(null)}
         onEdit={(v) => canEditFleet && setVehicleModal({ open: true, editing: v })}
@@ -1570,9 +1468,6 @@ function FleetApp() {
         onAddMaintenance={(vehicleId) =>
           canEditFleet &&
           setMaintenanceModal({ open: true, editing: null, defaultVehicleId: vehicleId })
-        }
-        onAddFuel={(vehicleId) =>
-          canEditFleet && setFuelModal({ open: true, defaultVehicleId: vehicleId })
         }
       />
 
@@ -1604,15 +1499,6 @@ function FleetApp() {
         />
       )}
 
-      {fuelModal.open && canEditFleet && vehicles.length > 0 && (
-        <FuelModal
-          vehicles={vehicles}
-          defaultVehicleId={fuelModal.defaultVehicleId}
-          onSave={handleSaveFuel}
-          onClose={() => setFuelModal({ open: false })}
-        />
-      )}
-
       {accountModal.open && isSuperAdmin && (
         <AccountModal
           initial={accountModal.editing}
@@ -1633,11 +1519,9 @@ function FleetApp() {
 
       {importModal && canEditFleet && (
         <ImportReportModal
-          kind={importModal}
           vehicles={vehicles}
           onImportMaintenance={handleImportMaintenance}
-          onImportFuel={handleImportFuel}
-          onClose={() => setImportModal(null)}
+          onClose={() => setImportModal(false)}
         />
       )}
 
@@ -1665,7 +1549,6 @@ function FleetApp() {
           counts={{
             vehicles: vehicles.length,
             maintenance: maintenance.length,
-            fuelLogs: fuelLogs.length,
             drivers: drivers.length,
             driverSchedules: driverSchedules.length,
           }}
